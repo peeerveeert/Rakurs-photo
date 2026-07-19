@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>РАКУРС — кадрирование фото под площадки</title>
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="РАКУРС" />
+<meta name="theme-color" content="#050507" />
+<link rel="manifest" href="manifest.json" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<style>
+  html,body,#root{height:100%;margin:0;}
+  body{background:#050507;color:#F5F5F7;font-family:-apple-system,BlinkMacSystemFont,sans-serif;}
+  #fallback{display:none;padding:40px 20px;max-width:520px;margin:0 auto;line-height:1.6;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="fallback">
+  <h2>Не загрузились внешние скрипты</h2>
+  <p>Инструменту нужен доступ к cdnjs.cloudflare.com для загрузки React. Проверь интернет-соединение или попробуй другую сеть/браузер.</p>
+</div>
+<script>
+  window.setTimeout(function () {
+    var root = document.getElementById("root");
+    if (!root || root.children.length === 0) {
+      document.getElementById("fallback").style.display = "block";
+    }
+  }, 6000);
+</script>
+<script>"use strict";
+const { useState, useRef, useCallback } = React;
+/* =========================================================
+   ИКОНКИ
+========================================================= */
+const Ic = ({ children, size = 16, ...p }) => (React.createElement("svg", { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", ...p }, children));
+const UploadIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }),
+    React.createElement("polyline", { points: "17 8 12 3 7 8" }),
+    React.createElement("line", { x1: "12", y1: "3", x2: "12", y2: "15" }));
+const MoveIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("polyline", { points: "5 9 2 12 5 15" }),
+    React.createElement("polyline", { points: "9 5 12 2 15 5" }),
+    React.createElement("polyline", { points: "15 19 12 22 9 19" }),
+    React.createElement("polyline", { points: "19 9 22 12 19 15" }),
+    React.createElement("line", { x1: "2", y1: "12", x2: "22", y2: "12" }),
+    React.createElement("line", { x1: "12", y1: "2", x2: "12", y2: "22" }));
+const ZoomInIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "11", cy: "11", r: "8" }),
+    React.createElement("line", { x1: "21", y1: "21", x2: "16.65", y2: "16.65" }),
+    React.createElement("line", { x1: "11", y1: "8", x2: "11", y2: "14" }),
+    React.createElement("line", { x1: "8", y1: "11", x2: "14", y2: "11" }));
+const ZoomOutIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "11", cy: "11", r: "8" }),
+    React.createElement("line", { x1: "21", y1: "21", x2: "16.65", y2: "16.65" }),
+    React.createElement("line", { x1: "8", y1: "11", x2: "14", y2: "11" }));
+const DownloadIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }),
+    React.createElement("polyline", { points: "7 10 12 15 17 10" }),
+    React.createElement("line", { x1: "12", y1: "15", x2: "12", y2: "3" }));
+const ResetIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("polyline", { points: "1 4 1 10 7 10" }),
+    React.createElement("path", { d: "M3.51 15a9 9 0 1 0 2.13-9.36L1 10" }));
+const InfoIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "12", cy: "12", r: "10" }),
+    React.createElement("line", { x1: "12", y1: "16", x2: "12", y2: "12" }),
+    React.createElement("line", { x1: "12", y1: "8", x2: "12.01", y2: "8" }));
+const PlusImgIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M21 15V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9" }),
+    React.createElement("circle", { cx: "9", cy: "9", r: "2" }),
+    React.createElement("path", { d: "M21 15l-5-5L5 21" }),
+    React.createElement("path", { d: "M16 19h6" }),
+    React.createElement("path", { d: "M19 16v6" }));
+const HeartIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" }));
+const HeadphoneIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M3 18v-6a9 9 0 0 1 18 0v6" }),
+    React.createElement("path", { d: "M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" }));
+const WaveIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("line", { x1: "4", y1: "10", x2: "4", y2: "14" }),
+    React.createElement("line", { x1: "9", y1: "6", x2: "9", y2: "18" }),
+    React.createElement("line", { x1: "14", y1: "3", x2: "14", y2: "21" }),
+    React.createElement("line", { x1: "19", y1: "8", x2: "19", y2: "16" }));
+const PlaySolidIc = ({ size = 16, color = "#000", ...p }) => (React.createElement("svg", { width: size, height: size, viewBox: "0 0 24 24", ...p },
+    React.createElement("path", { d: "M8 5v14l11-7z", fill: color })));
+const PauseSolidIc = ({ size = 16, color = "#fff", ...p }) => (React.createElement("svg", { width: size, height: size, viewBox: "0 0 24 24", ...p },
+    React.createElement("rect", { x: "6", y: "5", width: "4", height: "14", fill: color }),
+    React.createElement("rect", { x: "14", y: "5", width: "4", height: "14", fill: color })));
+const ChevronIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("polyline", { points: "9 18 15 12 9 6" }));
+const BackIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("polyline", { points: "15 18 9 12 15 6" }));
+const SearchIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "11", cy: "11", r: "7" }),
+    React.createElement("line", { x1: "21", y1: "21", x2: "16.65", y2: "16.65" }));
+const DotsIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "5", cy: "12", r: "1.4", fill: "currentColor" }),
+    React.createElement("circle", { cx: "12", cy: "12", r: "1.4", fill: "currentColor" }),
+    React.createElement("circle", { cx: "19", cy: "12", r: "1.4", fill: "currentColor" }));
+const GridIc4 = (p) => (React.createElement(Ic, { ...p },
+    React.createElement("rect", { x: "3", y: "3", width: "7", height: "7", rx: "1.5" }),
+    React.createElement("rect", { x: "14", y: "3", width: "7", height: "7", rx: "1.5" }),
+    React.createElement("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1.5" }),
+    React.createElement("rect", { x: "14", y: "14", width: "7", height: "7", rx: "1.5" })));
+const CompassIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "12", cy: "12", r: "9" }),
+    React.createElement("polygon", { points: "16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" }));
+const UserIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "12", cy: "8", r: "4" }),
+    React.createElement("path", { d: "M4 21v-1a7 7 0 0 1 16 0v1" }));
+const CommentIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 20l1.1-5.5A8.38 8.38 0 0 1 3.5 11.5 8.38 8.38 0 0 1 12 3a8.38 8.38 0 0 1 9 8.5z" }));
+const ShareIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("line", { x1: "22", y1: "2", x2: "11", y2: "13" }),
+    React.createElement("polygon", { points: "22 2 15 22 11 13 2 9 22 2" }));
+const BookmarkIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" }));
+const SendIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("line", { x1: "22", y1: "2", x2: "11", y2: "13" }),
+    React.createElement("polygon", { points: "22 2 15 22 11 13 2 9 22 2" }));
+const PlusCircleIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("rect", { x: "4", y: "4", width: "16", height: "16", rx: "4" }),
+    React.createElement("line", { x1: "12", y1: "8", x2: "12", y2: "16" }),
+    React.createElement("line", { x1: "8", y1: "12", x2: "16", y2: "12" }));
+const MusicNoteIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "6", cy: "18", r: "3" }),
+    React.createElement("path", { d: "M9 18V4l10-2v14" }),
+    React.createElement("circle", { cx: "16", cy: "16", r: "3" }));
+const HomeIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M3 11l9-8 9 8" }),
+    React.createElement("path", { d: "M5 10v10h14V10" }));
+const SunIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("circle", { cx: "12", cy: "12", r: "4" }),
+    React.createElement("line", { x1: "12", y1: "2", x2: "12", y2: "4" }),
+    React.createElement("line", { x1: "12", y1: "20", x2: "12", y2: "22" }),
+    React.createElement("line", { x1: "4.2", y1: "4.2", x2: "5.6", y2: "5.6" }),
+    React.createElement("line", { x1: "18.4", y1: "18.4", x2: "19.8", y2: "19.8" }),
+    React.createElement("line", { x1: "2", y1: "12", x2: "4", y2: "12" }),
+    React.createElement("line", { x1: "20", y1: "12", x2: "22", y2: "12" }),
+    React.createElement("line", { x1: "4.2", y1: "19.8", x2: "5.6", y2: "18.4" }),
+    React.createElement("line", { x1: "18.4", y1: "5.6", x2: "19.8", y2: "4.2" }));
+const MoonIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("path", { d: "M21 12.5A8.5 8.5 0 1 1 11.5 3a7 7 0 0 0 9.5 9.5z" }));
+const MenuIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("line", { x1: "3", y1: "6", x2: "21", y2: "6" }),
+    React.createElement("line", { x1: "3", y1: "12", x2: "21", y2: "12" }),
+    React.createElement("line", { x1: "3", y1: "18", x2: "21", y2: "18" }));
+const ShuffleIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("polyline", { points: "16 3 21 3 21 8" }),
+    React.createElement("line", { x1: "4", y1: "20", x2: "21", y2: "3" }),
+    React.createElement("polyline", { points: "21 16 21 21 16 21" }),
+    React.createElement("line", { x1: "15", y1: "15", x2: "21", y2: "21" }),
+    React.createElement("line", { x1: "4", y1: "4", x2: "9", y2: "9" }));
+const PlusIc = (p) => React.createElement(Ic, { ...p },
+    React.createElement("line", { x1: "12", y1: "5", x2: "12", y2: "19" }),
+    React.createElement("line", { x1: "5", y1: "12", x2: "19", y2: "12" }));
+/* =========================================================
+   ТОКЕНЫ — Liquid Glass (G — для мокапов площадок, всегда тёмный,
+   т.к. имитирует реальные приложения; DARK/LIGHT ниже — для
+   собственного интерфейса инструмента, переключаемые)
+========================================================= */
+const G = {
+    base: "#050507", text: "#F5F5F7", dim: "rgba(245,245,247,0.54)", dim2: "rgba(245,245,247,0.34)",
+    glass: "rgba(255,255,255,0.05)", border: "rgba(255,255,255,0.13)", accent: "#0A84FF",
+    sysFont: "-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text',Inter,sans-serif",
+    monoFont: "'JetBrains Mono',ui-monospace,monospace",
+};
+function hexToRgba(hex, a) {
+    const h = hex.replace("#", "");
+    const v = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+    const n = parseInt(v, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function rgbaObj(o, a) { return `rgba(${o.r},${o.g},${o.b},${a})`; }
+const DARK = {
+    base: "#050507", text: "#F5F5F7", dim: "rgba(245,245,247,0.56)", dim2: "rgba(245,245,247,0.36)",
+    border: "rgba(255,255,255,0.13)", inputBg: "rgba(255,255,255,0.07)", inputBorder: "rgba(255,255,255,0.14)",
+    glass: "rgba(255,255,255,0.05)", glassA: "rgba(255,255,255,0.09)", glassB: "rgba(255,255,255,0.03)", glassC: "rgba(255,255,255,0.05)",
+    specTop: "rgba(255,255,255,0.16)", specBottomIn: "rgba(0,0,0,0.3)", specTopIn: "rgba(255,255,255,0.16)",
+    shadow: "rgba(0,0,0,0.5)", accent: "#0A84FF",
+    blob1: "rgba(120,140,180,0.10)", blob2: "rgba(180,150,190,0.08)", blob3: "rgba(90,110,130,0.09)",
+    scrollbar: "rgba(255,255,255,0.2)", trackBg: "rgba(255,255,255,0.18)", thumb: "#fff",
+};
+const LIGHT = {
+    base: "#EFEFF3", text: "#1C1C1E", dim: "rgba(60,60,67,0.68)", dim2: "rgba(60,60,67,0.46)",
+    border: "rgba(0,0,0,0.08)", inputBg: "rgba(0,0,0,0.045)", inputBorder: "rgba(0,0,0,0.1)",
+    glass: "rgba(0,0,0,0.04)", glassA: "rgba(255,255,255,0.75)", glassB: "rgba(255,255,255,0.35)", glassC: "rgba(255,255,255,0.55)",
+    specTop: "rgba(255,255,255,0.95)", specBottomIn: "rgba(0,0,0,0.05)", specTopIn: "rgba(255,255,255,0.95)",
+    shadow: "rgba(60,60,90,0.14)", accent: "#007AFF",
+    blob1: "rgba(150,180,255,0.20)", blob2: "rgba(255,190,215,0.18)", blob3: "rgba(190,225,255,0.18)",
+    scrollbar: "rgba(0,0,0,0.18)", trackBg: "rgba(0,0,0,0.12)", thumb: "#fff",
+};
+const sysFont = "-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text',Inter,sans-serif";
+const monoFont = "'JetBrains Mono',ui-monospace,monospace";
+/* Настоящий Liquid Glass — почти бесцветный материал: не плоская цветная заливка,
+   а слои highlight (блик сверху) + illumination (лёгкое рассеивание) + shadow (глубина).
+   Цвет отдаём акцентам (иконки, кнопки), а не самому стеклу. Принимает палитру
+   темы (T), чтобы одинаково хорошо работать и в тёмном, и в светлом режиме. */
+const glassPanel = (T, extra = {}) => ({
+    background: `linear-gradient(165deg, ${T.glassA}, ${T.glassB} 40%, ${T.glassC})`,
+    backdropFilter: "blur(34px) saturate(160%)", WebkitBackdropFilter: "blur(34px) saturate(160%)",
+    border: `1px solid ${T.border}`, borderRadius: 24,
+    boxShadow: `0 12px 44px ${T.shadow}, inset 0 1px 0 ${T.specTopIn}, inset 0 -1px 0 ${T.specBottomIn}`,
+    position: "relative", ...extra,
+});
+const tintedPanel = (T, color, extra = {}) => ({
+    backgroundImage: `linear-gradient(165deg, ${hexToRgba(color, 0.16)}, ${T.glassB} 45%, ${hexToRgba(color, 0.07)})`,
+    backdropFilter: "blur(34px) saturate(160%)", WebkitBackdropFilter: "blur(34px) saturate(160%)",
+    border: `1px solid ${hexToRgba(color, 0.4)}`, borderRadius: 24,
+    boxShadow: `0 12px 44px ${T.shadow}, inset 0 1px 0 ${T.specTopIn}, inset 0 -1px 0 ${T.specBottomIn}, 0 0 34px ${hexToRgba(color, 0.16)}`,
+    position: "relative", ...extra,
+});
+/* =========================================================
+   ПРЕСЕТЫ ПЛОЩАДОК
+========================================================= */
+const PRESETS = [
+    { id: "spotify-avatar", group: "Стриминги", platform: "Spotify", label: "Аватар артиста", ratio: 1, width: 1500, height: 1500, shape: "circle", color: "#1DB954",
+        hint: "Всегда отображается кругом — держите лицо/лого по центру.", mock: "search", gridCaption: "Слушателям также нравится" },
+    { id: "spotify-header", group: "Стриминги", platform: "Spotify", label: "Хедер профиля", ratio: 2660 / 1140, width: 2660, height: 1140, shape: "rect", color: "#1DB954",
+        hint: "Нижние ~35% перекрываются именем артиста и кнопками.", mock: "banner", bannerIsPhoto: true, safeZone: { type: "bottomGradient", pct: 35 } },
+    { id: "apple-avatar", group: "Стриминги", platform: "Apple Music", label: "Фото артиста", ratio: 1, width: 2400, height: 2400, shape: "rounded", color: "#FA243C",
+        hint: "Фото анфас: держите брови и губы на пунктирных линиях.", mock: "hero", listenerLabel: "слушателей за месяц", fakeStat: "2 310 452",
+        safeZone: { type: "faceGuides", brows: 0.35, lips: 0.55 } },
+    { id: "yandex-avatar", group: "Стриминги", platform: "Яндекс Музыка", label: "Фото артиста", ratio: 1000 / 1345, width: 1000, height: 1345, shape: "rounded", color: "#FFCC00",
+        hint: "Вертикальный кадр. Лицо не должно попадать в нижнюю треть.", mock: "hero", listenerLabel: "за месяц", fakeStat: "4 584 787", tintFromPhoto: true },
+    { id: "vk-cover-web", group: "Стриминги", platform: "VK Музыка", label: "Обложка карточки (веб)", ratio: 1820 / 458, width: 1820, height: 458, shape: "rect", color: "#0077FF",
+        hint: "Широкая обложка для карточки на сайте — видна целиком, без обрезки.", mock: "webCard", deviceFrame: "browser" },
+    { id: "vk-cover-mobile", group: "Стриминги", platform: "VK Музыка", label: "Обложка карточки (моб.)", ratio: 3 / 4, width: 1500, height: 1120, shape: "rect", color: "#0077FF",
+        hint: "Кадрируй как обычное вертикальное фото — именно так оно и покажется. Невидимые боковые поля до 1500×1120, которые требует VK, мы достроим сами при экспорте.",
+        mock: "vkHero", exportExpandRatio: 1500 / 1120 },
+    { id: "deezer-avatar", group: "Стриминги", platform: "Deezer", label: "Фото артиста", ratio: 1, width: 2000, height: 2000, shape: "circle", color: "#A238FF",
+        hint: "Минимум 2000×2000, без апскейла маленьких фото.", mock: "hero", listenerLabel: "подписчиков", fakeStat: "981 204", tintFromPhoto: true },
+    { id: "youtube-avatar", group: "Стриминги", platform: "YouTube", label: "Аватар канала", ratio: 1, width: 800, height: 800, shape: "circle", color: "#FF0000",
+        hint: "Отображается мелким кругом — избегайте мелких деталей.", mock: "search", gridCaption: "Похожие каналы" },
+    { id: "youtube-banner", group: "Стриминги", platform: "YouTube", label: "Баннер канала", ratio: 2560 / 1440, width: 2560, height: 1440, shape: "rect", color: "#FF0000",
+        hint: "Гарантированно видна только центральная зона — остальное обрезается на телефонах.", mock: "banner", bannerIsPhoto: true,
+        safeZone: { type: "centerBox", w: 1546 / 2560, h: 423 / 1440 } },
+    { id: "soundcloud-avatar", group: "Стриминги", platform: "SoundCloud", label: "Аватар", ratio: 1, width: 1000, height: 1000, shape: "circle", color: "#FF7700",
+        hint: "", mock: "banner", bannerIsPhoto: false },
+    { id: "soundcloud-banner", group: "Стриминги", platform: "SoundCloud", label: "Баннер профиля", ratio: 2480 / 520, width: 2480, height: 520, shape: "rect", color: "#FF7700",
+        hint: "На узких экранах края обрезаются сильнее всего — держите лицо и текст в центральной трети.", mock: "banner", bannerIsPhoto: true,
+        safeZone: { type: "centerBox", w: 1 / 3, h: 1, label: "центральная безопасная зона" } },
+    { id: "instagram-avatar", group: "Соцсети", platform: "Instagram", label: "Аватар", ratio: 1, width: 1080, height: 1080, shape: "circle", color: "#E1306C",
+        hint: "", mock: "profileGrid" },
+    { id: "instagram-post", group: "Соцсети", platform: "Instagram", label: "Пост (квадрат)", ratio: 1, width: 1080, height: 1080, shape: "rect", color: "#E1306C",
+        hint: "", mock: "feedPost" },
+    { id: "instagram-post-45", group: "Соцсети", platform: "Instagram", label: "Пост (портрет 4:5)", ratio: 4 / 5, width: 1080, height: 1350, shape: "rect", color: "#E1306C",
+        hint: "Занимает больше места в ленте, чем квадрат.", mock: "feedPost" },
+    { id: "instagram-story", group: "Соцсети", platform: "Instagram", label: "Сторис / Reels", ratio: 9 / 16, width: 1080, height: 1920, shape: "rect", color: "#E1306C",
+        hint: "Верх и низ перекрываются интерфейсом — держите главное в центре.", mock: "story", safeZone: { type: "centerBox", w: 0.9, h: 0.75 } },
+    { id: "tiktok-avatar", group: "Соцсети", platform: "TikTok", label: "Аватар", ratio: 1, width: 1000, height: 1000, shape: "circle", color: "#FE2C55",
+        hint: "", mock: "profileGrid" },
+    { id: "tiktok-video", group: "Соцсети", platform: "TikTok", label: "Видео (safe zone)", ratio: 9 / 16, width: 1080, height: 1920, shape: "rect", color: "#FE2C55",
+        hint: "Верх, низ и правый борт перекрыты интерфейсом — держите текст и лицо в центральной зоне.",
+        mock: "tiktokVideo", safeZone: { type: "tiktokZones", top: 130 / 1920, bottom: 300 / 1920, right: 120 / 1080, left: 32 / 1080 } },
+];
+const GROUPS = ["Стриминги", "Соцсети"];
+/* =========================================================
+   МАТЕМАТИКА КАДРИРОВАНИЯ
+========================================================= */
+function getBaseSize(iw, ih, ratio) { if (iw / ih > ratio)
+    return { w: ih * ratio, h: ih }; return { w: iw, h: iw / ratio }; }
+function clampedCrop(preset, natural, zoom, cx, cy) {
+    const base = getBaseSize(natural.w, natural.h, preset.ratio);
+    const w = base.w / zoom, h = base.h / zoom;
+    const minCx = w / 2, maxCx = natural.w - w / 2, minCy = h / 2, maxCy = natural.h - h / 2;
+    return { zoom, cx: Math.min(Math.max(cx, minCx), maxCx), cy: Math.min(Math.max(cy, minCy), maxCy) };
+}
+function getRect(preset, natural, state) {
+    const base = getBaseSize(natural.w, natural.h, preset.ratio);
+    const w = base.w / state.zoom, h = base.h / state.zoom;
+    return { x: state.cx - w / 2, y: state.cy - h / 2, w, h };
+}
+function getFrameDims(ratio, maxBox = 280) { if (ratio >= 1)
+    return { w: maxBox, h: maxBox / ratio }; return { w: maxBox * ratio, h: maxBox }; }
+function shapeRadius(shape) { if (shape === "circle")
+    return "50%"; if (shape === "rounded")
+    return 16; return 8; }
+function slug(s) { return s.toLowerCase().replace(/[^a-zа-я0-9]+/gi, "-").replace(/(^-|-$)/g, ""); }
+function displayName(artistName, fallback) { return artistName && artistName.trim() ? artistName.trim() : fallback; }
+function handleName(artistName) { return artistName && artistName.trim() ? artistName.trim().toLowerCase().replace(/\s+/g, "_") : "имя_артиста"; }
+/* Некоторые площадки (например VK) просят загрузить кадр одних пропорций,
+   но реально показывают только центральную часть с другим соотношением сторон.
+   Эта функция вычисляет именно то, что окажется видно в итоге. */
+function centerCropRect(rect, targetRatio) {
+    if (rect.w / rect.h > targetRatio) {
+        const w = rect.h * targetRatio;
+        return { x: rect.x + (rect.w - w) / 2, y: rect.y, w, h: rect.h };
+    }
+    const h = rect.w / targetRatio;
+    return { x: rect.x, y: rect.y + (rect.h - h) / 2, w: rect.w, h };
+}
+/* Обратная операция: у нас есть выбранный видимый портретный кроп, а сдать
+   нужно широкий холст (например VK: видно 3:4, а грузить нужно 1500×1120).
+   Досимметрично раздвигаем рамку по бокам, забирая соседние пиксели того же
+   фото — если фото недостаточно широкое, прижимаемся к его границе. */
+function expandToExportRect(rect, targetRatio, natural) {
+    const targetW = rect.h * targetRatio;
+    if (targetW <= rect.w)
+        return rect;
+    let x = rect.x - (targetW - rect.w) / 2;
+    x = Math.max(0, Math.min(x, natural.w - targetW));
+    const w = Math.min(targetW, natural.w);
+    return { x, y: rect.y, w, h: rect.h };
+}
+function coverImgStyle(natural, rect, boxW, boxH) {
+    const scale = Math.max(boxW / rect.w, boxH / rect.h);
+    const imgW = natural.w * scale, imgH = natural.h * scale;
+    const left = boxW / 2 - (rect.x + rect.w / 2) * scale;
+    const top = boxH / 2 - (rect.y + rect.h / 2) * scale;
+    return { position: "absolute", left, top, width: imgW, height: imgH, maxWidth: "none", userSelect: "none", pointerEvents: "none" };
+}
+function CroppedImage({ imgSrc, natural, rect, boxW, boxH, radius = 0, style, filter }) {
+    return (React.createElement("div", { style: { position: "relative", width: boxW, height: boxH, overflow: "hidden", borderRadius: radius, flexShrink: 0, ...style } }, imgSrc ? React.createElement("img", { src: imgSrc, draggable: false, style: { ...coverImgStyle(natural, rect, boxW, boxH), filter } }) : React.createElement("div", { style: { width: "100%", height: "100%", background: "#2A2A32" } })));
+}
+/* Извлекаем усреднённый цвет фото — им реально тонируется фон, как это
+   делают Яндекс Музыка/Deezer на странице артиста (адаптивная подложка). */
+function computeDominantColor(img) {
+    try {
+        const c = document.createElement("canvas");
+        c.width = 24;
+        c.height = 24;
+        const cx = c.getContext("2d");
+        cx.drawImage(img, 0, 0, 24, 24);
+        const data = cx.getImageData(0, 0, 24, 24).data;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            r += data[i];
+            g += data[i + 1];
+            b += data[i + 2];
+            n++;
+        }
+        return { r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) };
+    }
+    catch (e) {
+        return { r: 60, g: 60, b: 66 };
+    }
+}
+/* =========================================================
+   КОРПУС iPhone 17 (2622×1206px экран, статус-бар + Dynamic Island)
+========================================================= */
+function StatusBar() {
+    return (React.createElement("div", { style: { position: "absolute", top: 0, left: 0, right: 0, height: 30, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 22px", zIndex: 40, color: "#fff", fontSize: 11.5, fontWeight: 600, fontFamily: G.sysFont } },
+        React.createElement("span", null, "9:41"),
+        React.createElement("div", { style: { display: "flex", gap: 4, alignItems: "center" } },
+            React.createElement("svg", { width: "14", height: "9", viewBox: "0 0 14 9" },
+                React.createElement("rect", { x: "0", y: "5", width: "2.4", height: "4", rx: "0.5", fill: "#fff" }),
+                React.createElement("rect", { x: "3.6", y: "3", width: "2.4", height: "6", rx: "0.5", fill: "#fff" }),
+                React.createElement("rect", { x: "7.2", y: "1", width: "2.4", height: "8", rx: "0.5", fill: "#fff" }),
+                React.createElement("rect", { x: "10.8", y: "0", width: "2.4", height: "9", rx: "0.5", fill: "#fff" })),
+            React.createElement("svg", { width: "14", height: "10", viewBox: "0 0 14 10" },
+                React.createElement("path", { d: "M1 4a9 9 0 0 1 12 0M3.3 6.3a5.5 5.5 0 0 1 7.4 0M5.7 8.4a2 2 0 0 1 2.6 0", stroke: "#fff", strokeWidth: "1.3", fill: "none", strokeLinecap: "round" })),
+            React.createElement("div", { style: { width: 21, height: 10.5, border: "1px solid rgba(255,255,255,0.75)", borderRadius: 3, position: "relative", display: "flex", alignItems: "center", padding: 1.5 } },
+                React.createElement("div", { style: { width: "78%", height: "100%", background: "#fff", borderRadius: 1 } })))));
+}
+function IPhoneFrame({ children }) {
+    const W = 232, H = Math.round(W / (1206 / 2622));
+    return (React.createElement("div", { style: { width: W + 16, margin: "0 auto" } },
+        React.createElement("div", { style: { position: "relative", width: W + 16, height: H + 16, borderRadius: 54, background: "linear-gradient(155deg,#4a4a52,#0c0c0e 40%,#1a1a1e)", padding: 8, boxShadow: "0 24px 60px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.3)" } },
+            React.createElement("div", { style: { position: "relative", width: W, height: H, borderRadius: 46, overflow: "hidden", background: "#000" } },
+                React.createElement(StatusBar, null),
+                React.createElement("div", { style: { position: "absolute", top: 9, left: "50%", transform: "translateX(-50%)", width: 80, height: 24, borderRadius: 14, background: "#000", zIndex: 50, boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)" } }),
+                React.createElement("div", { style: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } }, children),
+                React.createElement("div", { style: { position: "absolute", bottom: 7, left: "50%", transform: "translateX(-50%)", width: 104, height: 4, borderRadius: 2, background: "rgba(255,255,255,0.6)", zIndex: 50 } })))));
+}
+function BottomNav({ icons, activeIndex, color }) {
+    return (React.createElement("div", { style: { display: "flex", justifyContent: "space-around", alignItems: "center", height: 44, borderTop: `1px solid rgba(255,255,255,0.08)`, background: "rgba(10,10,12,0.75)", backdropFilter: "blur(20px)" } }, icons.map((I, i) => React.createElement(I, { key: i, size: 16, color: i === activeIndex ? color : "rgba(255,255,255,0.4)", fill: i === activeIndex && I === HeartIc ? color : "none" }))));
+}
+const screenBase = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", color: "#fff", fontFamily: G.sysFont, overflow: "hidden" };
+/* =========================================================
+   1. HERO — Yandex Music / Apple Music / Deezer
+========================================================= */
+function HeroScreen({ preset, imgSrc, natural, rect, artistName, dominant }) {
+    const name = displayName(artistName, "Имя артиста");
+    const tint = preset.tintFromPhoto && dominant ? dominant : { r: 40, g: 40, b: 46 };
+    const bgDark = preset.tintFromPhoto ? `rgb(${Math.round(tint.r * 0.14)},${Math.round(tint.g * 0.14)},${Math.round(tint.b * 0.16)})` : "#121214";
+    return (React.createElement("div", { style: { ...screenBase, background: bgDark } },
+        React.createElement("div", { style: { position: "relative", width: "100%", height: 242 } },
+            React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 232, boxH: 242 }),
+            React.createElement("div", { style: { position: "absolute", left: 0, right: 0, bottom: 0, height: "60%", background: `linear-gradient(transparent, ${bgDark})`, pointerEvents: "none" } }),
+            React.createElement("div", { style: { position: "absolute", top: 0, left: 0, right: 0, display: "flex", justifyContent: "space-between", alignItems: "center", padding: "46px 14px 0", zIndex: 10 } },
+                React.createElement(BackIc, { size: 16, color: "#fff", style: { filter: "drop-shadow(0 1px 4px rgba(0,0,0,0.5))" } }),
+                React.createElement("div", { style: { display: "flex", gap: 12 } },
+                    React.createElement(SearchIc, { size: 14, color: "#fff", style: { filter: "drop-shadow(0 1px 4px rgba(0,0,0,0.5))" } }),
+                    React.createElement(DotsIc, { size: 14, color: "#fff", style: { filter: "drop-shadow(0 1px 4px rgba(0,0,0,0.5))" } }))),
+            React.createElement("div", { style: {
+                    position: "absolute", left: 0, right: 0, bottom: -34, padding: "10px 16px 0",
+                    background: `linear-gradient(rgba(0,0,0,0) 0%, ${rgbaObj(tint, 0.35)} 40%, ${bgDark} 100%)`,
+                } },
+                React.createElement("div", { style: { fontWeight: 800, fontSize: 20, letterSpacing: -0.4, textShadow: "0 2px 12px rgba(0,0,0,0.4)" } }, name),
+                React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, marginTop: 4, color: "rgba(255,255,255,0.75)", fontSize: 11 } },
+                    React.createElement(HeadphoneIc, { size: 12 }),
+                    preset.fakeStat,
+                    " ",
+                    preset.listenerLabel))),
+        React.createElement("div", { style: { padding: "44px 16px 0" } },
+            React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
+                [HeartIc, null, WaveIc].map((I, i) => (React.createElement("div", { key: i, style: { width: 32, height: 32, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.14)", backdropFilter: "blur(8px)" } }, i === 1 ? React.createElement("span", { style: { fontSize: 13, fontWeight: 700 } }, "\u20BD") : React.createElement(I, { size: 14, color: "#fff" })))),
+                React.createElement("div", { style: { width: 36, height: 36, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: preset.color, marginLeft: "auto", boxShadow: `0 4px 16px ${hexToRgba(preset.color, 0.5)}` } },
+                    React.createElement(PlaySolidIc, { size: 16, color: "#0A0A0D" }))),
+            React.createElement("div", { style: { marginTop: 20, fontWeight: 700, fontSize: 14 } }, "\u041D\u043E\u0432\u044B\u0439 \u0440\u0435\u043B\u0438\u0437"),
+            React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginTop: 9 } },
+                React.createElement("div", { style: { width: 34, height: 34, borderRadius: 8, background: `linear-gradient(135deg, ${preset.color}, #1c1c22)`, flexShrink: 0 } }),
+                React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+                    React.createElement("div", { style: { fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, "\u041D\u043E\u0432\u044B\u0439 \u0442\u0440\u0435\u043A"),
+                    React.createElement("div", { style: { fontSize: 10, color: G.dim2 } }, "\u0441\u0438\u043D\u0433\u043B \u00B7 2026")),
+                React.createElement(ChevronIc, { size: 14, color: G.dim2 }))),
+        React.createElement("div", { style: { marginTop: "auto" } },
+            React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", margin: "0 10px 6px", borderRadius: 13, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", backdropFilter: "blur(16px)" } },
+                React.createElement("div", { style: { width: 24, height: 24, borderRadius: 6, background: "#3A3A44", flexShrink: 0 } }),
+                React.createElement("div", { style: { fontSize: 10.5, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: G.dim } },
+                    "\u0422\u0440\u0435\u043A \u00B7 ",
+                    name),
+                React.createElement(HeartIc, { size: 13, color: "#FF4066", fill: "#FF4066" }),
+                React.createElement(PauseSolidIc, { size: 13, color: "#fff" })),
+            React.createElement(BottomNav, { icons: [CompassIc, GridIc4, HeadphoneIc, HeartIc], activeIndex: 2, color: preset.color }))));
+}
+/* =========================================================
+   2. SEARCH / РЕКОМЕНДАЦИИ — Spotify avatar, YouTube avatar
+========================================================= */
+function SearchScreen({ preset, imgSrc, natural, rect, artistName }) {
+    const name = displayName(artistName, "Имя артиста");
+    return (React.createElement("div", { style: { ...screenBase, background: "#0E0E10" } },
+        React.createElement("div", { style: { padding: "34px 14px 10px" } },
+            React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", borderRadius: 12, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)" } },
+                React.createElement(SearchIc, { size: 13, color: G.dim }),
+                React.createElement("span", { style: { fontSize: 11.5, color: G.dim } }, "\u0410\u0440\u0442\u0438\u0441\u0442\u044B, \u0442\u0440\u0435\u043A\u0438, \u043F\u043E\u0434\u043A\u0430\u0441\u0442\u044B"))),
+        React.createElement("div", { style: { padding: "4px 14px" } },
+            React.createElement("div", { style: { fontSize: 12.5, fontWeight: 700, marginBottom: 10 } }, preset.gridCaption),
+            React.createElement("div", { style: { display: "flex", gap: 12 } }, [0, 1, 2].map((i) => (React.createElement("div", { key: i, style: { textAlign: "center", flex: 1 } },
+                i === 0
+                    ? React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 58, boxH: 58, radius: "50%", style: { margin: "0 auto", border: `2px solid ${preset.color}` } })
+                    : React.createElement("div", { style: { width: 58, height: 58, borderRadius: "50%", background: "#242429", margin: "0 auto" } }),
+                React.createElement("div", { style: { fontSize: 10, marginTop: 6, color: i === 0 ? "#fff" : G.dim2, fontWeight: i === 0 ? 600 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, i === 0 ? name : "Артист"))))),
+            React.createElement("div", { style: { fontSize: 12.5, fontWeight: 700, margin: "18px 0 10px" } }, "\u0422\u0440\u0435\u043A\u0438"),
+            [0, 1, 2].map((i) => (React.createElement("div", { key: i, style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 10 } },
+                i === 0
+                    ? React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 38, boxH: 38, radius: 7 })
+                    : React.createElement("div", { style: { width: 38, height: 38, borderRadius: 7, background: "#242429", flexShrink: 0 } }),
+                React.createElement("div", { style: { minWidth: 0 } },
+                    React.createElement("div", { style: { fontSize: 11.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, i === 0 ? name : "Трек · Артист"),
+                    React.createElement("div", { style: { fontSize: 9.5, color: G.dim2 } }, i === 0 ? "Артист" : "Похожее")))))),
+        React.createElement(BottomNav, { icons: [HomeIc, SearchIc, GridIc4, UserIc], activeIndex: 1, color: preset.color })));
+}
+/* =========================================================
+   3. ПРОФИЛЬ+СЕТКА — Instagram avatar, TikTok avatar
+========================================================= */
+function ProfileGridScreen({ preset, imgSrc, natural, rect, artistName }) {
+    const handle = handleName(artistName);
+    const isTikTok = preset.platform === "TikTok";
+    return (React.createElement("div", { style: { ...screenBase, background: "#000" } },
+        React.createElement("div", { style: { padding: "34px 16px 14px" } },
+            React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 16 } },
+                React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 68, boxH: 68, radius: "50%", style: { border: `2px solid ${preset.color}` } }),
+                React.createElement("div", { style: { display: "flex", gap: 14, flex: 1 } }, (isTikTok ? ["312", "24.3K", "18.9K"] : ["128", "24.3K", "312"]).map((n, i) => (React.createElement("div", { key: i, style: { textAlign: "center" } },
+                    React.createElement("div", { style: { fontWeight: 700, fontSize: 13.5 } }, n),
+                    React.createElement("div", { style: { fontSize: 9, color: G.dim2 } }, isTikTok ? ["подписки", "подписчики", "лайки"][i] : ["посты", "подписчики", "подписки"][i])))))),
+            React.createElement("div", { style: { marginTop: 10, fontWeight: 700, fontSize: 13 } }, handle),
+            React.createElement("div", { style: { fontSize: 10.5, color: G.dim, marginTop: 2 } }, "\u0410\u0440\u0442\u0438\u0441\u0442 \u00B7 \u041C\u0443\u0437\u044B\u043A\u0430 \uD83C\uDFB5"),
+            React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
+                React.createElement("div", { style: { flex: 1, textAlign: "center", padding: "6px 0", borderRadius: 8, background: preset.color, fontSize: 11, fontWeight: 700, color: "#000" } }, "\u041F\u043E\u0434\u043F\u0438\u0441\u0430\u0442\u044C\u0441\u044F"),
+                React.createElement("div", { style: { flex: 1, textAlign: "center", padding: "6px 0", borderRadius: 8, background: "rgba(255,255,255,0.1)", fontSize: 11, fontWeight: 600 } }, "\u041D\u0430\u043F\u0438\u0441\u0430\u0442\u044C"))),
+        React.createElement("div", { style: { display: "flex", justifyContent: "center", gap: 40, borderTop: "1px solid rgba(255,255,255,0.1)", borderBottom: "1px solid rgba(255,255,255,0.1)", padding: "8px 0" } },
+            React.createElement(GridIc4, { size: 16, color: "#fff" }),
+            React.createElement(UserIc, { size: 16, color: G.dim2 })),
+        React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 76px)", gridAutoRows: "76px", gap: 2, justifyContent: "center", overflow: "hidden" } },
+            React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 76, boxH: 76 }),
+            [0, 1, 2, 3, 4, 5, 6, 7].map((i) => React.createElement("div", { key: i, style: { width: 76, height: 76, background: i % 2 ? "#1A1A1E" : "#141416" } }))),
+        React.createElement(BottomNav, { icons: isTikTok ? [HomeIc, CompassIc, PlusCircleIc, CommentIc, UserIc] : [HomeIc, SearchIc, PlusCircleIc, CompassIc, UserIc], activeIndex: 4, color: preset.color })));
+}
+/* =========================================================
+   4. БАННЕР+ПРОФИЛЬ — VK/SoundCloud аватар, Spotify/SoundCloud/YouTube баннер
+========================================================= */
+function BannerScreen({ preset, imgSrc, natural, rect, artistName }) {
+    const name = displayName(artistName, "Имя артиста");
+    const bannerH = 130;
+    return (React.createElement("div", { style: { ...screenBase, background: "#101012" } },
+        React.createElement("div", { style: { position: "relative", height: bannerH } },
+            preset.bannerIsPhoto ? (React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 232, boxH: bannerH, style: { position: "absolute", top: 0, left: 0 } })) : (React.createElement("div", { style: { position: "absolute", top: 0, left: 0, width: 232, height: bannerH, background: `linear-gradient(135deg, ${hexToRgba(preset.color, 0.6)}, rgba(255,255,255,0.04))` } })),
+            preset.safeZone?.type === "centerBox" && (() => {
+                const boxLeftPct = (1 - preset.safeZone.w) * 50;
+                const boxTop = (bannerH * (1 - preset.safeZone.h)) / 2;
+                const boxHpx = bannerH * preset.safeZone.h;
+                return (React.createElement(React.Fragment, null,
+                    React.createElement("div", { style: { position: "absolute", top: 0, left: 0, width: `${boxLeftPct}%`, height: bannerH, background: "rgba(0,0,0,0.55)" } }),
+                    React.createElement("div", { style: { position: "absolute", top: 0, right: 0, width: `${boxLeftPct}%`, height: bannerH, background: "rgba(0,0,0,0.55)" } }),
+                    React.createElement("div", { style: { position: "absolute", top: boxTop, left: `${boxLeftPct}%`, width: `${preset.safeZone.w * 100}%`, height: boxHpx, border: "1.5px dashed rgba(255,255,255,0.7)" } }),
+                    preset.safeZone.label && (React.createElement("div", { style: { position: "absolute", bottom: 6, left: `${boxLeftPct}%`, width: `${preset.safeZone.w * 100}%`, textAlign: "center" } },
+                        React.createElement("span", { style: { fontSize: 8.5, color: "#fff", background: "rgba(0,0,0,0.55)", padding: "2px 6px", borderRadius: 5 } }, preset.safeZone.label)))));
+            })(),
+            React.createElement("div", { style: { position: "absolute", top: 40, left: 12, zIndex: 5 } },
+                React.createElement(BackIc, { size: 15, color: "#fff", style: { filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.6))" } }))),
+        React.createElement("div", { style: { padding: "0 16px", marginTop: -26, position: "relative", zIndex: 5 } },
+            !preset.bannerIsPhoto ? (React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 56, boxH: 56, radius: "50%", style: { border: "3px solid #101012" } })) : (React.createElement("div", { style: { width: 56, height: 56, borderRadius: "50%", background: "#2A2A32", border: "3px solid #101012" } })),
+            React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 } },
+                React.createElement("div", { style: { minWidth: 0 } },
+                    React.createElement("div", { style: { fontWeight: 700, fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, name),
+                    React.createElement("div", { style: { fontSize: 10, color: G.dim, marginTop: 2 } }, "18 400 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432")),
+                React.createElement("div", { style: { padding: "6px 13px", borderRadius: 999, background: preset.color, fontSize: 10.5, fontWeight: 700, color: "#000", flexShrink: 0 } }, "\u041F\u043E\u0434\u043F\u0438\u0441\u0430\u0442\u044C\u0441\u044F")),
+            React.createElement("div", { style: { fontSize: 12, fontWeight: 700, marginTop: 16 } }, "\u041F\u043E\u043F\u0443\u043B\u044F\u0440\u043D\u044B\u0435 \u0442\u0440\u0435\u043A\u0438"),
+            [0, 1, 2].map((i) => (React.createElement("div", { key: i, style: { display: "flex", alignItems: "center", gap: 9, marginTop: 9 } },
+                React.createElement("div", { style: { width: 30, height: 30, borderRadius: 6, background: i === 0 ? preset.color : "#242429", flexShrink: 0, opacity: i === 0 ? 0.85 : 1 } }),
+                React.createElement("div", { style: { fontSize: 11, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } },
+                    "\u0422\u0440\u0435\u043A ",
+                    i + 1,
+                    " \u00B7 ",
+                    name))))),
+        React.createElement(BottomNav, { icons: [HomeIc, SearchIc, GridIc4, UserIc], activeIndex: 3, color: preset.color })));
+}
+/* =========================================================
+   5. ПОСТ В ЛЕНТЕ — Instagram post / post-45
+========================================================= */
+function FeedPostScreen({ preset, imgSrc, natural, rect, artistName }) {
+    const handle = handleName(artistName);
+    const boxW = 232, boxH = Math.round(boxW / preset.ratio);
+    return (React.createElement("div", { style: { ...screenBase, background: "#000" } },
+        React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "34px 14px 10px" } },
+            React.createElement("span", { style: { fontWeight: 700, fontSize: 16, fontStyle: "italic" } }, "Instagram"),
+            React.createElement("div", { style: { display: "flex", gap: 12 } },
+                React.createElement(HeartIc, { size: 16, color: "#fff" }),
+                React.createElement(SendIc, { size: 16, color: "#fff" }))),
+        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "0 12px 8px" } },
+            React.createElement("div", { style: { width: 26, height: 26, borderRadius: "50%", background: `linear-gradient(135deg,${preset.color},#833AB4,#FCAF45)`, padding: 2 } },
+                React.createElement("div", { style: { width: "100%", height: "100%", borderRadius: "50%", background: "#000" } })),
+            React.createElement("span", { style: { fontSize: 11.5, fontWeight: 600 } }, handle)),
+        React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: boxW, boxH: Math.min(boxH, 290) }),
+        React.createElement("div", { style: { display: "flex", justifyContent: "space-between", padding: "8px 12px" } },
+            React.createElement("div", { style: { display: "flex", gap: 12 } },
+                React.createElement(HeartIc, { size: 17, color: "#fff" }),
+                React.createElement(CommentIc, { size: 16, color: "#fff" }),
+                React.createElement(ShareIc, { size: 16, color: "#fff" })),
+            React.createElement(BookmarkIc, { size: 16, color: "#fff" })),
+        React.createElement("div", { style: { padding: "0 12px" } },
+            React.createElement("div", { style: { fontSize: 11, fontWeight: 600 } }, "1 204 \u043E\u0442\u043C\u0435\u0442\u043E\u043A \u00AB\u041D\u0440\u0430\u0432\u0438\u0442\u0441\u044F\u00BB"),
+            React.createElement("div", { style: { fontSize: 11, marginTop: 2 } },
+                React.createElement("b", null, handle),
+                " ",
+                React.createElement("span", { style: { color: G.dim } }, "\u043D\u043E\u0432\u044B\u0439 \u0440\u0435\u043B\u0438\u0437 \u0443\u0436\u0435 \u0432\u044B\u0448\u0435\u043B \uD83D\uDD25"))),
+        React.createElement(BottomNav, { icons: [HomeIc, SearchIc, PlusCircleIc, CompassIc, UserIc], activeIndex: 4, color: preset.color })));
+}
+/* =========================================================
+   6. СТОРИС — Instagram story/reels
+========================================================= */
+function StoryScreen({ preset, imgSrc, natural, rect, artistName }) {
+    const handle = handleName(artistName);
+    const sz = preset.safeZone;
+    return (React.createElement("div", { style: { ...screenBase, background: "#000" } },
+        React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 232, boxH: 504, style: { position: "absolute", inset: 0 } }),
+        React.createElement("div", { style: { position: "absolute", top: 36, left: 8, right: 8, height: 2.5, background: "rgba(255,255,255,0.35)", borderRadius: 2 } },
+            React.createElement("div", { style: { width: "35%", height: "100%", background: "#fff", borderRadius: 2 } })),
+        React.createElement("div", { style: { position: "absolute", top: 44, left: 10, display: "flex", alignItems: "center", gap: 6 } },
+            React.createElement("div", { style: { width: 22, height: 22, borderRadius: "50%", background: "#fff" } }),
+            React.createElement("span", { style: { fontSize: 10.5, color: "#fff", fontWeight: 600, textShadow: "0 1px 3px rgba(0,0,0,0.5)" } }, handle),
+            React.createElement("span", { style: { fontSize: 9, color: "rgba(255,255,255,0.7)" } }, "2 \u0447")),
+        sz && React.createElement("div", { style: { position: "absolute", left: `${(1 - sz.w) * 50}%`, top: `${34 + (1 - sz.h) * 60}%`, width: `${sz.w * 100}%`, height: `${sz.h * 55}%`, border: "1.5px dashed rgba(255,255,255,0.45)", borderRadius: 6, pointerEvents: "none" } }),
+        React.createElement("div", { style: { position: "absolute", bottom: 14, left: 10, right: 10, display: "flex", alignItems: "center", gap: 8 } },
+            React.createElement("div", { style: { flex: 1, padding: "8px 12px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.5)", fontSize: 10.5, color: "rgba(255,255,255,0.8)" } }, "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435"),
+            React.createElement(HeartIc, { size: 19, color: "#fff" }),
+            React.createElement(SendIc, { size: 18, color: "#fff" }))));
+}
+/* =========================================================
+   7. TikTok — safe zone поверх реального интерфейса видео
+========================================================= */
+function TikTokVideoScreen({ preset, imgSrc, natural, rect, artistName }) {
+    const handle = handleName(artistName);
+    const sz = preset.safeZone;
+    const danger = (style, label) => (React.createElement("div", { style: { position: "absolute", background: "repeating-linear-gradient(135deg, rgba(255,45,85,0.22) 0 6px, rgba(255,45,85,0.08) 6px 12px)", border: "1px dashed rgba(255,80,110,0.85)", display: "flex", alignItems: "center", justifyContent: "center", padding: 4, boxSizing: "border-box", ...style } },
+        React.createElement("span", { style: { fontSize: 8, color: "#fff", textAlign: "center", fontWeight: 600, textShadow: "0 1px 2px rgba(0,0,0,0.8)" } }, label)));
+    return (React.createElement("div", { style: { ...screenBase, background: "#000" } },
+        React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: 232, boxH: 504, style: { position: "absolute", inset: 0 }, filter: "brightness(0.9)" }),
+        React.createElement("div", { style: { position: "absolute", top: 0, left: 0, right: 0, height: "100%", background: "linear-gradient(transparent 60%, rgba(0,0,0,0.55) 100%)" } }),
+        danger({ top: 0, left: 0, right: 0, height: `${sz.top * 100}%` }, "поиск · вкладки"),
+        danger({ bottom: 0, left: 0, right: 0, height: `${sz.bottom * 100}%` }, "описание · музыка · навигация"),
+        danger({ top: `${sz.top * 100}%`, bottom: `${sz.bottom * 100}%`, right: 0, width: `${sz.right * 100}%` }, "лайк · коммент · шер"),
+        React.createElement("div", { style: { position: "absolute", top: 36, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 16, fontSize: 11.5, fontWeight: 700, zIndex: 10 } },
+            React.createElement("span", { style: { color: "rgba(255,255,255,0.6)" } }, "\u041F\u043E\u0434\u043F\u0438\u0441\u043A\u0438"),
+            React.createElement("span", { style: { color: "#fff" } }, "\u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0430\u0446\u0438\u0438")),
+        React.createElement("div", { style: { position: "absolute", right: 8, bottom: 74, display: "flex", flexDirection: "column", alignItems: "center", gap: 15, zIndex: 10 } },
+            React.createElement("div", { style: { width: 30, height: 30, borderRadius: "50%", border: "1.5px solid #fff", background: "#222" } }),
+            React.createElement("div", { style: { textAlign: "center" } },
+                React.createElement(HeartIc, { size: 22, color: "#fff", fill: "#fff" }),
+                React.createElement("div", { style: { fontSize: 9, color: "#fff", fontWeight: 600 } }, "128K")),
+            React.createElement("div", { style: { textAlign: "center" } },
+                React.createElement(CommentIc, { size: 21, color: "#fff", fill: "#fff" }),
+                React.createElement("div", { style: { fontSize: 9, color: "#fff", fontWeight: 600 } }, "2 340")),
+            React.createElement("div", { style: { textAlign: "center" } },
+                React.createElement(BookmarkIc, { size: 20, color: "#fff", fill: "#fff" }),
+                React.createElement("div", { style: { fontSize: 9, color: "#fff", fontWeight: 600 } }, "860")),
+            React.createElement("div", { style: { textAlign: "center" } },
+                React.createElement(ShareIc, { size: 20, color: "#fff" }),
+                React.createElement("div", { style: { fontSize: 9, color: "#fff", fontWeight: 600 } }, "Share")),
+            React.createElement("div", { style: { width: 26, height: 26, borderRadius: "50%", background: "#111", display: "flex", alignItems: "center", justifyContent: "center" } },
+                React.createElement(MusicNoteIc, { size: 13, color: "#fff" }))),
+        React.createElement("div", { style: { position: "absolute", left: 12, right: 56, bottom: 20, zIndex: 10 } },
+            React.createElement("div", { style: { fontSize: 12.5, fontWeight: 700, color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.6)" } },
+                "@",
+                handle),
+            React.createElement("div", { style: { fontSize: 10.5, color: "#fff", marginTop: 3, textShadow: "0 1px 3px rgba(0,0,0,0.6)" } }, "\u043D\u043E\u0432\u044B\u0439 \u0442\u0440\u0435\u043A \u0443\u0436\u0435 \u0432\u044B\u0448\u0435\u043B \uD83C\uDFA7\uD83D\uDD25"),
+            React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4, marginTop: 5 } },
+                React.createElement(MusicNoteIc, { size: 10, color: "#fff" }),
+                React.createElement("span", { style: { fontSize: 9.5, color: "#fff" } },
+                    "\u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u0439 \u0437\u0432\u0443\u043A \u00B7 ",
+                    handle)))));
+}
+/* =========================================================
+   8. ВЕБ-КАРТОЧКА — для ассетов, которые живут только в браузере
+   (например, широкая обложка VK для десктопа), в рамке окна браузера
+========================================================= */
+function BrowserFrame({ children }) {
+    return (React.createElement("div", { style: { width: 320, margin: "0 auto", borderRadius: 16, overflow: "hidden", background: "linear-gradient(180deg,#1c1c20,#101012)", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 20px 50px rgba(0,0,0,0.5)" } },
+        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, padding: "10px 12px", borderBottom: "1px solid rgba(255,255,255,0.08)" } },
+            React.createElement("span", { style: { width: 8, height: 8, borderRadius: "50%", background: "#FF5F57" } }),
+            React.createElement("span", { style: { width: 8, height: 8, borderRadius: "50%", background: "#FEBC2E" } }),
+            React.createElement("span", { style: { width: 8, height: 8, borderRadius: "50%", background: "#28C840" } }),
+            React.createElement("div", { style: { flex: 1, textAlign: "center", fontSize: 9.5, color: "rgba(255,255,255,0.35)", background: "rgba(255,255,255,0.06)", borderRadius: 6, padding: "3px 0", margin: "0 34px 0 8px" } }, "music.vk.com/artist")),
+        React.createElement("div", { style: { padding: 14 } }, children)));
+}
+function WebCardScreen({ preset, imgSrc, natural, rect, artistName }) {
+    const name = displayName(artistName, "Имя артиста");
+    const boxW = 292, boxH = Math.round(boxW / preset.ratio);
+    return (React.createElement("div", { style: { color: "#fff", fontFamily: G.sysFont } },
+        React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: rect, boxW: boxW, boxH: boxH, radius: 10 }),
+        React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 } },
+            React.createElement("div", { style: { minWidth: 0 } },
+                React.createElement("div", { style: { fontWeight: 700, fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, name),
+                React.createElement("div", { style: { fontSize: 10.5, color: G.dim, marginTop: 2 } }, "18 400 \u043F\u043E\u0434\u043F\u0438\u0441\u0447\u0438\u043A\u043E\u0432")),
+            React.createElement("div", { style: { padding: "7px 15px", borderRadius: 999, background: preset.color, fontSize: 10.5, fontWeight: 700, color: "#000", flexShrink: 0 } }, "\u041F\u043E\u0434\u043F\u0438\u0441\u0430\u0442\u044C\u0441\u044F"))));
+}
+/* =========================================================
+   9. VK МУЗЫКА — карточка музыканта (одно вертикальное фото,
+   без круглого аватара — имя и кнопки лежат прямо на фото)
+========================================================= */
+function VkHeroScreen({ preset, imgSrc, natural, rect, artistName }) {
+    const name = displayName(artistName, "Имя артиста");
+    const heroRect = preset.previewCropRatio ? centerCropRect(rect, preset.previewCropRatio) : rect;
+    const circleIcon = { width: 34, height: 34, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.38)", backdropFilter: "blur(6px)" };
+    const pills = [
+        { Icon: MusicNoteIc, label: "Микс по артисту" },
+        { Icon: ShareIc, label: "Поделиться" },
+        { Icon: ShuffleIc, label: "Перемешать" },
+    ];
+    return (React.createElement("div", { style: { ...screenBase, background: "#191919" } },
+        React.createElement("div", { style: { position: "relative", width: "100%", height: 300 } },
+            React.createElement(CroppedImage, { imgSrc: imgSrc, natural: natural, rect: heroRect, boxW: 232, boxH: 300 }),
+            React.createElement("div", { style: { position: "absolute", left: 0, right: 0, bottom: 0, height: "42%", background: "linear-gradient(transparent, rgba(0,0,0,0.68))", pointerEvents: "none" } }),
+            React.createElement("div", { style: { position: "absolute", top: 0, left: 0, right: 0, display: "flex", justifyContent: "space-between", padding: "44px 12px 0" } },
+                React.createElement("div", { style: circleIcon },
+                    React.createElement(BackIc, { size: 15, color: "#fff" })),
+                React.createElement("div", { style: circleIcon },
+                    React.createElement(DotsIc, { size: 15, color: "#fff" }))),
+            React.createElement("div", { style: { position: "absolute", left: 12, right: 12, bottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
+                React.createElement("div", { style: { fontWeight: 700, fontSize: 16, color: "#fff", flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: "0 1px 6px rgba(0,0,0,0.5)" } }, name),
+                React.createElement("div", { style: { ...circleIcon, width: 30, height: 30, flexShrink: 0 } },
+                    React.createElement(PlusIc, { size: 14, color: "#fff" })),
+                React.createElement("div", { style: { width: 34, height: 34, borderRadius: "50%", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } },
+                    React.createElement(PlaySolidIc, { size: 14, color: "#111" })))),
+        React.createElement("div", { style: { display: "flex", gap: 8, padding: "10px 12px", overflow: "hidden" } }, pills.map((p, i) => (React.createElement("div", { key: i, style: { display: "flex", alignItems: "center", gap: 5, padding: "6px 11px", borderRadius: 999, background: "rgba(255,255,255,0.1)", flexShrink: 0 } },
+            React.createElement(p.Icon, { size: 11, color: "#fff" }),
+            React.createElement("span", { style: { fontSize: 10, color: "#fff", whiteSpace: "nowrap" } }, p.label))))),
+        React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px 6px" } },
+            React.createElement("span", { style: { fontWeight: 700, fontSize: 13.5, color: "#fff" } }, "\u041F\u043E\u043F\u0443\u043B\u044F\u0440\u043D\u043E\u0435"),
+            React.createElement(ChevronIc, { size: 14, color: G.dim2 })),
+        React.createElement("div", { style: { padding: "0 12px", flex: 1, overflow: "hidden" } }, ["Санкции", "Зови подружек", "Тебе утром на пары"].map((t, i) => (React.createElement("div", { key: i, style: { display: "flex", alignItems: "center", gap: 9, marginBottom: 11 } },
+            React.createElement("div", { style: { width: 32, height: 32, borderRadius: 6, background: i === 0 ? preset.color : "#2E2E2E", flexShrink: 0, opacity: i === 0 ? 0.85 : 1 } }),
+            React.createElement("div", { style: { minWidth: 0, flex: 1 } },
+                React.createElement("div", { style: { fontSize: 11.5, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, t),
+                React.createElement("div", { style: { fontSize: 9.5, color: G.dim2 } }, name)),
+            React.createElement(DotsIc, { size: 13, color: G.dim2 }))))),
+        React.createElement("div", { style: { display: "flex", justifyContent: "space-around", alignItems: "center", height: 44, borderTop: "1px solid rgba(255,255,255,0.08)", background: "rgba(28,28,29,0.85)", backdropFilter: "blur(20px)" } },
+            React.createElement(HomeIc, { size: 14, color: "rgba(255,255,255,0.45)" }),
+            React.createElement(SearchIc, { size: 14, color: "rgba(255,255,255,0.45)" }),
+            React.createElement(CommentIc, { size: 14, color: "rgba(255,255,255,0.45)" }),
+            React.createElement(UserIc, { size: 14, color: "rgba(255,255,255,0.45)" }),
+            React.createElement(MusicNoteIc, { size: 14, color: preset.color }),
+            React.createElement(MenuIc, { size: 14, color: "rgba(255,255,255,0.45)" }))));
+}
+const MOCKS = { hero: HeroScreen, search: SearchScreen, profileGrid: ProfileGridScreen, banner: BannerScreen, feedPost: FeedPostScreen, story: StoryScreen, tiktokVideo: TikTokVideoScreen, webCard: WebCardScreen, vkHero: VkHeroScreen };
+/* =========================================================
+   ЭКСПОРТ — качество
+========================================================= */
+const QUALITY_PRESETS = {
+    standard: { label: "Стандарт", format: "image/jpeg", q: 0.82, ext: "jpg" },
+    high: { label: "Высокое", format: "image/jpeg", q: 0.95, ext: "jpg" },
+    max: { label: "Максимум", format: "image/png", q: 1, ext: "png" },
+};
+function renderHighQuality(img, rect, targetW, targetH) {
+    let cur = document.createElement("canvas");
+    cur.width = Math.round(rect.w);
+    cur.height = Math.round(rect.h);
+    let cctx = cur.getContext("2d");
+    cctx.imageSmoothingEnabled = true;
+    cctx.imageSmoothingQuality = "high";
+    cctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, cur.width, cur.height);
+    let curW = cur.width, curH = cur.height;
+    while (curW > targetW * 2 && curH > targetH * 2) {
+        const nw = Math.max(targetW, Math.round(curW / 2)), nh = Math.max(targetH, Math.round(curH / 2));
+        const next = document.createElement("canvas");
+        next.width = nw;
+        next.height = nh;
+        const nctx = next.getContext("2d");
+        nctx.imageSmoothingEnabled = true;
+        nctx.imageSmoothingQuality = "high";
+        nctx.drawImage(cur, 0, 0, curW, curH, 0, 0, nw, nh);
+        cur = next;
+        curW = nw;
+        curH = nh;
+    }
+    const out = document.createElement("canvas");
+    out.width = targetW;
+    out.height = targetH;
+    const octx = out.getContext("2d");
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = "high";
+    octx.drawImage(cur, 0, 0, curW, curH, 0, 0, targetW, targetH);
+    return out;
+}
+/* =========================================================
+   ОСНОВНОЙ КОМПОНЕНТ
+========================================================= */
+function App() {
+    const [imgSrc, setImgSrc] = useState(null);
+    const [natural, setNatural] = useState({ w: 0, h: 0 });
+    const [activeId, setActiveId] = useState(PRESETS[0].id);
+    const [crops, setCrops] = useState({});
+    const [artistName, setArtistName] = useState("");
+    const [quality, setQuality] = useState("max");
+    const [dominant, setDominant] = useState(null);
+    const [themeName, setThemeName] = useState("dark");
+    const T = themeName === "light" ? LIGHT : DARK;
+    const dragRef = useRef(null);
+    const frameRef = useRef(null);
+    const imgElRef = useRef(null);
+    const fileInputRef = useRef(null);
+    const activePreset = PRESETS.find((p) => p.id === activeId);
+    const getState = useCallback((id) => crops[id] || { zoom: 1, cx: natural.w / 2, cy: natural.h / 2 }, [crops, natural]);
+    const handleFile = (file) => {
+        if (!file || !file.type.startsWith("image/"))
+            return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const url = e.target.result;
+            const img = new Image();
+            img.onload = () => {
+                imgElRef.current = img;
+                setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+                setImgSrc(url);
+                setCrops({});
+                setDominant(computeDominantColor(img));
+            };
+            img.src = url;
+        };
+        reader.readAsDataURL(file);
+    };
+    const onDrop = (e) => { e.preventDefault(); handleFile(e.dataTransfer.files?.[0]); };
+    const state = imgSrc ? getState(activeId) : null;
+    const rect = imgSrc ? getRect(activePreset, natural, state) : null;
+    const frameDims = getFrameDims(activePreset.ratio);
+    const updateActive = (patch) => {
+        const cur = getState(activeId);
+        const merged = clampedCrop(activePreset, natural, patch.zoom ?? cur.zoom, patch.cx ?? cur.cx, patch.cy ?? cur.cy);
+        setCrops((prev) => ({ ...prev, [activeId]: merged }));
+    };
+    const onPointerDown = (e) => { e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY }; };
+    const onPointerMove = (e) => {
+        if (!dragRef.current)
+            return;
+        const dx = e.clientX - dragRef.current.x, dy = e.clientY - dragRef.current.y;
+        dragRef.current = { x: e.clientX, y: e.clientY };
+        const cur = getState(activeId);
+        const r = getRect(activePreset, natural, cur);
+        const factor = r.w / frameRef.current.clientWidth;
+        updateActive({ cx: cur.cx - dx * factor, cy: cur.cy - dy * factor });
+    };
+    const onPointerUp = () => { dragRef.current = null; };
+    const resetActive = () => setCrops((prev) => { const n = { ...prev }; delete n[activeId]; return n; });
+    const exportPreset = (preset) => new Promise((resolve) => {
+        const st = getState(preset.id);
+        let r = getRect(preset, natural, st);
+        if (preset.exportExpandRatio)
+            r = expandToExportRect(r, preset.exportExpandRatio, natural);
+        const qp = QUALITY_PRESETS[quality];
+        const canvas = renderHighQuality(imgElRef.current, r, preset.width, preset.height);
+        if (qp.format === "image/jpeg") {
+            const ctx2 = canvas.getContext("2d");
+            ctx2.globalCompositeOperation = "destination-over";
+            ctx2.fillStyle = "#fff";
+            ctx2.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        canvas.toBlob((blob) => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${slug(preset.platform)}-${slug(preset.label)}.${qp.ext}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            resolve();
+        }, qp.format, qp.q);
+    });
+    const downloadGroup = async (group) => {
+        for (const p of PRESETS.filter((p) => p.group === group)) {
+            await exportPreset(p);
+            await new Promise((r) => setTimeout(r, 250));
+        }
+    };
+    const MockComp = MOCKS[activePreset.mock];
+    const isUpscale = rect && rect.w < activePreset.width * 0.92;
+    const isTooNarrowToExpand = rect && activePreset.exportExpandRatio && rect.h * activePreset.exportExpandRatio > natural.w + 0.5;
+    const pillBtn = (active) => ({ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 12, padding: "8px 13px", borderRadius: 999, ...glassPanel(T, { borderRadius: 999 }), background: active ? "rgba(255,255,255,0.14)" : T.glass });
+    const iconBtn = { display: "flex", alignItems: "center", justifyContent: "center", width: 30, height: 30, cursor: "pointer", ...glassPanel(T, { borderRadius: 999 }) };
+    return (React.createElement("div", { style: {
+            minHeight: "100vh", color: T.text, fontFamily: sysFont, padding: "22px 14px 60px",
+            background: `radial-gradient(ellipse 80% 50% at 20% 0%, ${T.blob1}, transparent 60%),
+                   radial-gradient(ellipse 70% 50% at 85% 8%, ${T.blob2}, transparent 55%),
+                   radial-gradient(ellipse 90% 60% at 50% 100%, ${T.blob3}, transparent 60%), ${T.base}`,
+            backgroundAttachment: "fixed",
+        } },
+        React.createElement("style", null, `
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+        * { box-sizing: border-box; }
+        input[type=range] { -webkit-appearance:none; height:4px; background:${T.trackBg}; border-radius:2px; transition: background 0.25s ease; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:${T.thumb}; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.3), 0 0 0 1px ${T.border}; transition: transform 0.15s cubic-bezier(0.34,1.56,0.64,1); }
+        input[type=range]::-webkit-slider-thumb:active { transform: scale(1.18); }
+        input[type=text] { outline:none; transition: border-color 0.25s ease, background-color 0.25s ease; }
+        input[type=text]::placeholder { color: ${T.dim2}; }
+        input[type=text]:focus { border-color: ${T.accent} !important; }
+        ::-webkit-scrollbar { height:6px; } ::-webkit-scrollbar-thumb { background:${T.scrollbar}; border-radius:3px; }
+
+        .raq-tap { transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1), filter 0.25s ease, box-shadow 0.3s ease, border-color 0.25s ease, background-color 0.25s ease; }
+        .raq-tap:hover { transform: translateY(-1px) scale(1.016); filter: brightness(1.1); }
+        .raq-tap:active { transform: scale(0.955); transition-duration: 0.12s; }
+        .raq-primary { transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease, filter 0.25s ease; }
+        .raq-primary:hover { transform: translateY(-2px) scale(1.015); filter: brightness(1.08); }
+        .raq-primary:active { transform: scale(0.97) translateY(0); transition-duration: 0.12s; }
+        .raq-fade { animation: raqFade 0.5s cubic-bezier(0.16,1,0.3,1); }
+        @keyframes raqFade { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
+        .raq-phone { transition: transform 0.5s cubic-bezier(0.16,1,0.3,1); }
+
+        .raq-glass { position: relative; isolation: isolate; }
+        .raq-glass::before {
+          content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+          background: linear-gradient(115deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.05) 18%, transparent 32%, transparent 68%, rgba(255,255,255,0.08) 86%, rgba(255,255,255,0.16) 100%);
+          mix-blend-mode: overlay; opacity: 0.85;
+        }
+        .raq-glass::after {
+          content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+          box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.5), inset 0 -0.5px 0 rgba(0,0,0,0.4);
+        }
+        .raq-glass > * { position: relative; z-index: 2; }
+      `),
+        React.createElement("div", { style: { maxWidth: 960, margin: "0 auto" } },
+            React.createElement("div", { style: { marginBottom: 30, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 } },
+                React.createElement("div", null,
+                    React.createElement("div", { style: { fontSize: 11, letterSpacing: 2.5, color: T.accent, fontFamily: monoFont, marginBottom: 8, fontWeight: 600 } }, "\u0424\u041E\u0422\u041E \u2192 \u041F\u041B\u041E\u0429\u0410\u0414\u041A\u0418"),
+                    React.createElement("h1", { style: { fontSize: 30, fontWeight: 700, margin: 0, letterSpacing: -0.6 } }, "\u0420\u0410\u041A\u0423\u0420\u0421"),
+                    React.createElement("p", { style: { color: T.dim, fontSize: 14, marginTop: 6, maxWidth: 540, lineHeight: 1.5 } }, "\u0417\u0430\u0433\u0440\u0443\u0437\u0438 \u0444\u043E\u0442\u043E \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u2014 \u043F\u043E\u0434\u0433\u043E\u043D\u0438 \u043F\u043E\u0434 \u043A\u0430\u0436\u0434\u0443\u044E \u043F\u043B\u043E\u0449\u0430\u0434\u043A\u0443 \u0438 \u0441\u043A\u0430\u0447\u0430\u0439 \u0433\u043E\u0442\u043E\u0432\u044B\u0435 \u0444\u0430\u0439\u043B\u044B. \u041F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u044B \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u044E\u0442, \u043A\u0430\u043A \u044D\u0442\u043E \u0431\u0443\u0434\u0435\u0442 \u0432\u044B\u0433\u043B\u044F\u0434\u0435\u0442\u044C \u0432 \u0441\u0430\u043C\u043E\u043C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438.")),
+                React.createElement("div", { className: "raq-tap raq-glass", onClick: () => setThemeName(themeName === "light" ? "dark" : "light"), style: { ...glassPanel(T, { borderRadius: 999 }), display: "flex", alignItems: "center", gap: 3, padding: 3, cursor: "pointer", flexShrink: 0 } },
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, borderRadius: 999, background: themeName === "dark" ? "rgba(255,255,255,0.14)" : "transparent" } },
+                        React.createElement(MoonIc, { size: 13, color: themeName === "dark" ? T.text : T.dim2 })),
+                    React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, borderRadius: 999, background: themeName === "light" ? "rgba(255,255,255,0.5)" : "transparent" } },
+                        React.createElement(SunIc, { size: 13, color: themeName === "light" ? "#B8860B" : T.dim2 })))),
+            !imgSrc ? (React.createElement("div", { onDrop: onDrop, onDragOver: (e) => e.preventDefault(), onClick: () => fileInputRef.current?.click(), className: "raq-tap raq-glass", style: { ...glassPanel(T), padding: "64px 20px", textAlign: "center", cursor: "pointer" } },
+                React.createElement(PlusImgIc, { size: 30, color: T.accent, style: { marginBottom: 12 } }),
+                React.createElement("div", { style: { fontSize: 16, fontWeight: 600 } }, "\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0444\u043E\u0442\u043E"),
+                React.createElement("div", { style: { color: T.dim, fontSize: 13, marginTop: 4 } }, "\u041F\u0435\u0440\u0435\u0442\u0430\u0449\u0438 \u0444\u0430\u0439\u043B \u0441\u044E\u0434\u0430 \u0438\u043B\u0438 \u043D\u0430\u0436\u043C\u0438, \u0447\u0442\u043E\u0431\u044B \u0432\u044B\u0431\u0440\u0430\u0442\u044C"),
+                React.createElement("input", { ref: fileInputRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: (e) => handleFile(e.target.files?.[0]) }))) : (React.createElement("div", null,
+                React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, gap: 10, flexWrap: "wrap" } },
+                    React.createElement("div", { style: { fontSize: 12, color: T.dim, fontFamily: monoFont } },
+                        "\u0438\u0441\u0445\u043E\u0434\u043D\u0438\u043A: ",
+                        natural.w,
+                        "\u00D7",
+                        natural.h,
+                        "px"),
+                    React.createElement("button", { className: "raq-tap", onClick: () => fileInputRef.current?.click(), style: { ...pillBtn(false), border: "none", color: T.text } },
+                        React.createElement(UploadIc, { size: 13 }),
+                        " \u0437\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u0444\u043E\u0442\u043E"),
+                    React.createElement("input", { ref: fileInputRef, type: "file", accept: "image/*", style: { display: "none" }, onChange: (e) => handleFile(e.target.files?.[0]) })),
+                React.createElement("div", { className: "raq-glass", style: { ...glassPanel(T, { borderRadius: 16 }), padding: "12px 16px", marginBottom: 20, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" } },
+                    React.createElement("label", { style: { fontSize: 11.5, color: T.dim, whiteSpace: "nowrap" } }, "\u0418\u043C\u044F / \u043D\u0438\u043A \u0438\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044F"),
+                    React.createElement("input", { value: artistName, onChange: (e) => setArtistName(e.target.value), placeholder: "\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, pervert", style: { flex: 1, minWidth: 140, background: T.inputBg, border: `1px solid ${T.inputBorder}`, borderRadius: 10, padding: "8px 12px", color: T.text, fontSize: 13 } }),
+                    React.createElement("span", { style: { fontSize: 10.5, color: T.dim2 } }, "\u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0432\u043E \u0432\u0441\u0435\u0445 \u043F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430\u0445")),
+                GROUPS.map((group) => (React.createElement("div", { key: group, style: { marginBottom: 28 } },
+                    React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 } },
+                        React.createElement("div", { style: { fontWeight: 600, fontSize: 13, color: T.dim, textTransform: "uppercase", letterSpacing: 1.2 } }, group),
+                        React.createElement("button", { className: "raq-tap", onClick: () => downloadGroup(group), style: { ...pillBtn(false), border: "none", padding: "5px 11px", fontSize: 11, color: T.dim } },
+                            React.createElement(DownloadIc, { size: 11 }),
+                            " \u0441\u043A\u0430\u0447\u0430\u0442\u044C \u0432\u0441\u0435")),
+                    React.createElement("div", { style: { display: "flex", gap: 9, overflowX: "auto", paddingBottom: 6 } }, PRESETS.filter((p) => p.group === group).map((p) => {
+                        const active = p.id === activeId;
+                        return (React.createElement("button", { key: p.id, className: "raq-tap raq-glass", onClick: () => setActiveId(p.id), style: { flexShrink: 0, textAlign: "left", cursor: "pointer", width: 138, padding: "10px 13px", ...(active ? tintedPanel(T, p.color, { borderRadius: 14 }) : glassPanel(T, { borderRadius: 14, background: "rgba(255,255,255,0.03)" })) } },
+                            React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, overflow: "hidden" } },
+                                React.createElement("span", { style: { width: 7, height: 7, borderRadius: 999, background: p.color, flexShrink: 0 } }),
+                                React.createElement("span", { style: { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, p.platform)),
+                            React.createElement("div", { style: { fontSize: 11, color: T.dim, marginTop: 2, lineHeight: 1.3, overflowWrap: "break-word" } }, p.label),
+                            React.createElement("div", { style: { fontSize: 10, color: T.dim2, fontFamily: monoFont, marginTop: 3 } },
+                                p.width,
+                                "\u00D7",
+                                p.height)));
+                    }))))),
+                React.createElement("div", { className: "raq-glass", style: { ...glassPanel(T), padding: 28, display: "flex", gap: 32, flexWrap: "wrap" } },
+                    React.createElement("div", { key: activeId + "-editor", className: "raq-fade", style: { flex: "0 0 auto", margin: "0 auto" } },
+                        React.createElement("div", { style: { position: "relative", width: frameDims.w, height: frameDims.h } },
+                            [0, 1, 2, 3].map((i) => (React.createElement("span", { key: i, style: {
+                                    position: "absolute", width: 16, height: 16, pointerEvents: "none", zIndex: 5,
+                                    top: i < 2 ? -6 : "auto", bottom: i >= 2 ? -6 : "auto", left: i % 2 === 0 ? -6 : "auto", right: i % 2 === 1 ? -6 : "auto",
+                                    borderTop: i < 2 ? `2.5px solid ${activePreset.color}` : "none", borderBottom: i >= 2 ? `2.5px solid ${activePreset.color}` : "none",
+                                    borderLeft: i % 2 === 0 ? `2.5px solid ${activePreset.color}` : "none", borderRight: i % 2 === 1 ? `2.5px solid ${activePreset.color}` : "none",
+                                    borderRadius: 3, filter: `drop-shadow(0 0 6px ${hexToRgba(activePreset.color, 0.6)})`,
+                                } }))),
+                            React.createElement("div", { ref: frameRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: onPointerUp, onPointerLeave: onPointerUp, style: { width: "100%", height: "100%", position: "relative", overflow: "hidden", borderRadius: shapeRadius(activePreset.shape), cursor: "grab", touchAction: "none", background: "#000", border: `1px solid ${T.border}` } },
+                                React.createElement("img", { src: imgSrc, draggable: false, style: coverImgStyle(natural, rect, frameDims.w, frameDims.h) }),
+                                activePreset.safeZone?.type === "centerBox" && (React.createElement("div", { style: { position: "absolute", pointerEvents: "none", left: `${(1 - activePreset.safeZone.w) * 50}%`, top: `${(1 - activePreset.safeZone.h) * 50}%`, width: `${activePreset.safeZone.w * 100}%`, height: `${activePreset.safeZone.h * 100}%`, border: "1.5px dashed rgba(255,255,255,0.55)" } })),
+                                activePreset.safeZone?.type === "bottomGradient" && (React.createElement("div", { style: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none", height: `${activePreset.safeZone.pct}%`, background: "linear-gradient(transparent, rgba(0,0,0,0.75))" } })),
+                                activePreset.safeZone?.type === "faceGuides" && (React.createElement(React.Fragment, null,
+                                    React.createElement("div", { style: { position: "absolute", left: 0, right: 0, top: `${activePreset.safeZone.brows * 100}%`, borderTop: "1.5px dashed rgba(255,255,255,0.55)", pointerEvents: "none" } }),
+                                    React.createElement("div", { style: { position: "absolute", left: 0, right: 0, top: `${activePreset.safeZone.lips * 100}%`, borderTop: "1.5px dashed rgba(255,255,255,0.55)", pointerEvents: "none" } }))),
+                                activePreset.safeZone?.type === "tiktokZones" && (() => {
+                                    const sz = activePreset.safeZone;
+                                    const dz = (style) => React.createElement("div", { style: { position: "absolute", pointerEvents: "none", background: "repeating-linear-gradient(135deg, rgba(255,45,85,0.28) 0 5px, rgba(255,45,85,0.1) 5px 10px)", border: "1px dashed rgba(255,80,110,0.85)", ...style } });
+                                    return (React.createElement(React.Fragment, null,
+                                        dz({ top: 0, left: 0, right: 0, height: `${sz.top * 100}%` }),
+                                        dz({ bottom: 0, left: 0, right: 0, height: `${sz.bottom * 100}%` }),
+                                        dz({ top: `${sz.top * 100}%`, bottom: `${sz.bottom * 100}%`, right: 0, width: `${sz.right * 100}%` })));
+                                })())),
+                        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginTop: 16 } },
+                            React.createElement(ZoomOutIc, { size: 15, color: T.dim }),
+                            React.createElement("input", { type: "range", min: 1, max: 4, step: 0.01, value: state.zoom, onChange: (e) => updateActive({ zoom: parseFloat(e.target.value) }), style: { flex: 1 } }),
+                            React.createElement(ZoomInIc, { size: 15, color: T.dim }),
+                            React.createElement("button", { className: "raq-tap", onClick: resetActive, title: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C", style: iconBtn },
+                                React.createElement(ResetIc, { size: 13 }))),
+                        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginTop: 10, color: T.dim, fontSize: 11 } },
+                            React.createElement(MoveIc, { size: 12 }),
+                            " \u043F\u0435\u0440\u0435\u0442\u0430\u0449\u0438 \u0444\u043E\u0442\u043E \u043F\u0430\u043B\u044C\u0446\u0435\u043C/\u043C\u044B\u0448\u044C\u044E, \u0447\u0442\u043E\u0431\u044B \u0441\u043C\u0435\u0441\u0442\u0438\u0442\u044C \u043A\u0430\u0434\u0440"),
+                        isUpscale && (React.createElement("div", { style: { display: "flex", gap: 6, marginTop: 10, fontSize: 10.5, color: "#FFB454", lineHeight: 1.4 } },
+                            React.createElement(InfoIc, { size: 12, style: { flexShrink: 0, marginTop: 1 } }),
+                            "\u041A\u0440\u043E\u043F \u043C\u0435\u043D\u044C\u0448\u0435 \u0440\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u043C\u043E\u0433\u043E \u0440\u0430\u0437\u043C\u0435\u0440\u0430 \u2014 \u043F\u0440\u0438 \u0443\u0432\u0435\u043B\u0438\u0447\u0435\u043D\u0438\u0438 \u0432\u043E\u0437\u043C\u043E\u0436\u043D\u0430 \u043B\u0451\u0433\u043A\u0430\u044F \u043C\u044F\u0433\u043A\u043E\u0441\u0442\u044C \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0438. \u042D\u0442\u043E \u043F\u0440\u0435\u0434\u0435\u043B \u0438\u0441\u0445\u043E\u0434\u043D\u043E\u0433\u043E \u0444\u043E\u0442\u043E, \u0430 \u043D\u0435 \u044D\u043A\u0441\u043F\u043E\u0440\u0442\u0430.")),
+                        isTooNarrowToExpand && (React.createElement("div", { style: { display: "flex", gap: 6, marginTop: 10, fontSize: 10.5, color: "#FFB454", lineHeight: 1.4 } },
+                            React.createElement(InfoIc, { size: 12, style: { flexShrink: 0, marginTop: 1 } }),
+                            "\u0424\u043E\u0442\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0448\u0438\u0440\u043E\u043A\u043E\u0435, \u0447\u0442\u043E\u0431\u044B \u0447\u0435\u0441\u0442\u043D\u043E \u0434\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u0431\u043E\u043A\u043E\u0432\u044B\u0435 \u043F\u043E\u043B\u044F \u0434\u043E 1500\u00D71120 \u2014 \u043A\u0440\u0430\u044F \u043C\u043E\u0433\u0443\u0442 \u0441\u043B\u0435\u0433\u043A\u0430 \u0440\u0430\u0441\u0442\u044F\u043D\u0443\u0442\u044C\u0441\u044F \u043F\u043E \u0433\u043E\u0440\u0438\u0437\u043E\u043D\u0442\u0430\u043B\u0438. \u041E\u0442\u0434\u0430\u043B\u0438\u0441\u044C \u0447\u0443\u0442\u044C \u043C\u0435\u043D\u044C\u0448\u0435 \u0438\u043B\u0438 \u0432\u043E\u0437\u044C\u043C\u0438 \u0431\u043E\u043B\u0435\u0435 \u0448\u0438\u0440\u043E\u043A\u043E\u0435 \u0444\u043E\u0442\u043E.")),
+                        React.createElement("div", { style: { marginTop: 16, fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 7 } }, "\u043A\u0430\u0447\u0435\u0441\u0442\u0432\u043E \u044D\u043A\u0441\u043F\u043E\u0440\u0442\u0430"),
+                        React.createElement("div", { style: { display: "flex", gap: 6 } }, Object.entries(QUALITY_PRESETS).map(([k, v]) => (React.createElement("button", { key: k, className: "raq-tap raq-glass", onClick: () => setQuality(k), style: {
+                                flex: 1, textAlign: "center", padding: "7px 4px", borderRadius: 10, cursor: "pointer", fontSize: 10.5, fontWeight: 600,
+                                ...(quality === k ? tintedPanel(T, activePreset.color, { borderRadius: 10, padding: "7px 4px" }) : glassPanel(T, { borderRadius: 10, padding: "7px 4px", background: "rgba(255,255,255,0.03)" })),
+                            } }, v.label)))),
+                        React.createElement("div", { style: { fontSize: 9.5, color: T.dim2, marginTop: 6, lineHeight: 1.4 } }, quality === "max" ? "PNG без потерь — каждый пиксель как в кропе." : `JPEG, ${Math.round(QUALITY_PRESETS[quality].q * 100)}% — компактнее, разница на глаз почти незаметна.`)),
+                    React.createElement("div", { key: activeId, className: "raq-fade", style: { flex: "1 1 240px", minWidth: 240 } },
+                        React.createElement("div", { style: { fontWeight: 700, fontSize: 16 } },
+                            activePreset.platform,
+                            " \u00B7 ",
+                            activePreset.label),
+                        React.createElement("div", { style: { fontFamily: monoFont, fontSize: 12, color: activePreset.color, marginTop: 4, fontWeight: 600 } },
+                            activePreset.width,
+                            "\u00D7",
+                            activePreset.height,
+                            "px"),
+                        activePreset.hint && (React.createElement("div", { style: { display: "flex", gap: 6, marginTop: 10, fontSize: 12, color: T.dim, lineHeight: 1.45 } },
+                            React.createElement(InfoIc, { size: 13, style: { flexShrink: 0, marginTop: 2 } }),
+                            activePreset.hint)),
+                        React.createElement("div", { style: { marginTop: 22, marginBottom: 12, fontSize: 11, color: T.dim, textTransform: "uppercase", letterSpacing: 1.2 } }, "\u043F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u043D\u0430 \u043F\u043B\u043E\u0449\u0430\u0434\u043A\u0435"),
+                        activePreset.deviceFrame === "browser" ? (React.createElement(BrowserFrame, null, MockComp && React.createElement(MockComp, { preset: activePreset, imgSrc: imgSrc, natural: natural, rect: rect, artistName: artistName, dominant: dominant }))) : (React.createElement(IPhoneFrame, null, MockComp && React.createElement(MockComp, { preset: activePreset, imgSrc: imgSrc, natural: natural, rect: rect, artistName: artistName, dominant: dominant }))),
+                        React.createElement("button", { className: "raq-primary", onClick: () => exportPreset(activePreset), style: {
+                                marginTop: 22, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%",
+                                background: activePreset.color, color: "#0A0A0D", border: "none", borderRadius: 999, padding: "12px 14px", fontWeight: 700, fontSize: 13, cursor: "pointer",
+                                boxShadow: `0 6px 20px ${hexToRgba(activePreset.color, 0.35)}`,
+                            } },
+                            React.createElement(DownloadIc, { size: 15 }),
+                            " \u0441\u043A\u0430\u0447\u0430\u0442\u044C ",
+                            QUALITY_PRESETS[quality].ext.toUpperCase()))),
+                React.createElement("div", { style: { marginTop: 20, fontSize: 11, color: T.dim2, lineHeight: 1.6 } }, "\u0420\u0430\u0437\u043C\u0435\u0440\u044B \u0438 safe zone \u0441\u0432\u0435\u0440\u0435\u043D\u044B \u043F\u043E \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u043C \u0433\u0430\u0439\u0434\u0430\u043C \u043F\u043B\u043E\u0449\u0430\u0434\u043E\u043A (\u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u044B \u043D\u0430 \u0441\u0435\u0440\u0435\u0434\u0438\u043D\u0443 2026), \u043A\u0440\u043E\u043C\u0435 \u043E\u0442\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u0445 \u00AB\u043E\u0440\u0438\u0435\u043D\u0442\u0438\u0440\u043E\u0432\u043E\u0447\u043D\u043E\u00BB \u2014 \u0442\u043E\u0447\u043D\u044B\u0435 \u043E\u0442\u0441\u0442\u0443\u043F\u044B TikTok \u0437\u0430\u0432\u0438\u0441\u044F\u0442 \u043E\u0442 \u0434\u043B\u0438\u043D\u044B \u043F\u043E\u0434\u043F\u0438\u0441\u0438 \u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u0444\u0438\u043D\u0430\u043B\u044C\u043D\u0443\u044E \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443 \u043B\u0443\u0447\u0448\u0435 \u0434\u0435\u043B\u0430\u0442\u044C \u0432 \u0441\u0430\u043C\u043E\u043C Ads Manager/\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438. \u041C\u043E\u043A\u0430\u043F\u044B \u2014 \u043A\u0430\u0447\u0435\u0441\u0442\u0432\u0435\u043D\u043D\u0430\u044F \u0441\u0442\u0438\u043B\u0438\u0437\u0430\u0446\u0438\u044F \u043F\u043E\u0434 \u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441, \u0430 \u043D\u0435 \u0442\u043E\u0447\u043D\u044B\u0439 \u0441\u043B\u0435\u043F\u043E\u043A \u043F\u0438\u043A\u0441\u0435\u043B\u0435\u0439: \u044D\u043A\u0440\u0430\u043D\u044B \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u0432 \u043C\u0435\u043D\u044F\u044E\u0442\u0441\u044F \u0447\u0430\u0449\u0435, \u0447\u0435\u043C \u0445\u043E\u0442\u0435\u043B\u043E\u0441\u044C \u0431\u044B."))))));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));
+</script>
+</body>
+</html>
